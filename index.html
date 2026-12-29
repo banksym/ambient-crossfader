@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0a0a12">
+<meta name="author" content="Maksim Kulikau">
+<title>Ambient Crossfader — Maksim Kulikau</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 16px 14px 40px;
+    background: radial-gradient(ellipse at top, #181a2f 0%, #090a12 65%);
+    color: #e8e8f0; max-width: 620px; margin: 0 auto;
+    min-height: 100vh;
+  }
+  header { margin-bottom: 14px; }
+  h1 { font-size: 19px; margin: 0 0 2px; font-weight: 700; letter-spacing: .01em; }
+  .sub { font-size: 12px; color: #8587a6; }
+  .deck {
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px; padding: 13px; margin-bottom: 10px;
+  }
+  .deck-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 9px;
+  }
+  .deck h2 {
+    font-size: 11px; margin: 0; color: #8f92b8;
+    text-transform: uppercase; letter-spacing: .1em;
+  }
+  .file-btn {
+    display: block; padding: 11px; text-align: center;
+    background: rgba(126,156,255,.12);
+    border: 1px solid rgba(126,156,255,.32);
+    border-radius: 10px; cursor: pointer;
+    font-size: 14px; color: #b4c8ff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .file-btn input { display: none; }
+  .row {
+    display: flex; align-items: center; gap: 9px; margin-top: 9px;
+  }
+  .row label {
+    font-size: 10px; color: #8587a6; min-width: 66px;
+    text-transform: uppercase; letter-spacing: .05em;
+  }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 4px; background: rgba(255,255,255,.13);
+    border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px;
+    background: #a6c0ff; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 12px rgba(126,156,255,.65);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 22px; height: 22px; background: #a6c0ff;
+    border: 0; border-radius: 50%; cursor: pointer;
+  }
+  .val {
+    font-size: 12px; color: #a6c0ff; min-width: 44px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .loop-row {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 10px; font-size: 12px; color: #9ea1c4;
+  }
+  .loop-row input { accent-color: #a6c0ff; width: 16px; height: 16px; }
+  .master {
+    background: linear-gradient(135deg, rgba(126,156,255,.14), rgba(176,126,255,.14));
+    border: 1px solid rgba(126,156,255,.28);
+    border-radius: 14px; padding: 14px; margin-top: 12px;
+  }
+  .master .title {
+    font-size: 11px; color: #b4c8ff; text-transform: uppercase;
+    letter-spacing: .1em; margin-bottom: 8px;
+  }
+  .auto-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 7px; margin-top: 10px;
+  }
+  .auto-row button {
+    padding: 9px 4px; font-size: 12px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.14);
+    color: #c8d4ff; border-radius: 8px; cursor: pointer;
+  }
+  .auto-row button:active { background: rgba(126,156,255,.25); }
+  button.play {
+    width: 100%; padding: 16px; margin-top: 14px;
+    background: #a6c0ff; color: #090a12;
+    border: 0; border-radius: 12px;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  button.play:active { transform: scale(.985); }
+  .hint {
+    font-size: 11px; color: #686a88;
+    margin-top: 12px; line-height: 1.5; text-align: center;
+  }
+  footer {
+    text-align: center; font-size: 12px; color: #707394;
+    margin-top: 22px; line-height: 1.6;
+  }
+  footer strong { color: #b4c8ff; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ambient Crossfader</h1>
+  <div class="sub">Плавные переходы · ambient · future garage · chillstep</div>
+</header>
+
+<div class="deck">
+  <div class="deck-head">
+    <h2>Дека A</h2>
+    <span id="durA" class="val"></span>
+  </div>
+  <label class="file-btn">
+    <input type="file" id="fileA" accept="audio/*">
+    <span id="labelA">＋ Загрузить трек A</span>
+  </label>
+  <div class="row">
+    <label>Громкость</label>
+    <input type="range" id="volA" min="0" max="1" step="0.01" value="0.85">
+    <div class="val" id="valA">85%</div>
+  </div>
+  <div class="row">
+    <label>Low-pass</label>
+    <input type="range" id="lpA" min="200" max="20000" step="10" value="20000">
+    <div class="val" id="lpHintA">off</div>
+  </div>
+  <div class="row">
+    <label>Реверб</label>
+    <input type="range" id="revA" min="0" max="1" step="0.01" value="0">
+    <div class="val" id="revHintA">0%</div>
+  </div>
+</div>
+
+<div class="deck">
+  <div class="deck-head">
+    <h2>Дека B</h2>
+    <span id="durB" class="val"></span>
+  </div>
+  <label class="file-btn">
+    <input type="file" id="fileB" accept="audio/*">
+    <span id="labelB">＋ Загрузить трек B</span>
+  </label>
+  <div class="row">
+    <label>Громкость</label>
+    <input type="range" id="volB" min="0" max="1" step="0.01" value="0.85">
+    <div class="val" id="valB">85%</div>
+  </div>
+  <div class="row">
+    <label>Low-pass</label>
+    <input type="range" id="lpB" min="200" max="20000" step="10" value="20000">
+    <div class="val" id="lpHintB">off</div>
+  </div>
+  <div class="row">
+    <label>Реверб</label>
+    <input type="range" id="revB" min="0" max="1" step="0.01" value="0">
+    <div class="val" id="revHintB">0%</div>
+  </div>
+</div>
+
+<div class="loop-row">
+  <input type="checkbox" id="loop" checked>
+  <label for="loop">Зацикливать оба трека</label>
+</div>
+
+<div class="master">
+  <div class="title">Кроссфейдер</div>
+  <div class="row">
+    <label>A ← → B</label>
+    <input type="range" id="xfade" min="0" max="1" step="0.005" value="0">
+    <div class="val" id="xfadeHint">A</div>
+  </div>
+  <div class="row">
+    <label>Плавность</label>
+    <input type="range" id="smooth" min="0.05" max="5" step="0.05" value="1.2">
+    <div class="val" id="smoothHint">1.2с</div>
+  </div>
+  <div class="auto-row">
+    <button data-auto="8">Авто A→B · 8с</button>
+    <button data-auto="16">Авто A→B · 16с</button>
+    <button data-auto="32">Авто A→B · 32с</button>
+  </div>
+</div>
+
+<button class="play" id="play">▶ Играть оба</button>
+
+<div class="hint">
+  Загрузи треки A и B, нажми «Играть оба» и двигай кроссфейдер.<br>
+  Для мягкого перехода уходящий трек приглушай Low-pass.
+</div>
+
+<footer>
+  Разработчик: <strong>Maksim Kulikau</strong><br>
+  GitHub: <strong>banksym</strong>
+</footer>
+
+<script>
+const AC = window.AudioContext || window.webkitAudioContext;
+const ctx = new AC();
+
+const decks = {
+  A: { buf: null, src: null, userVol: 0.85, lp: null, rev: null, dry: null, wet: null, out: null },
+  B: { buf: null, src: null, userVol: 0.85, lp: null, rev: null, dry: null, wet: null, out: null }
+};
+
+let playing = false;
+let xfadeTarget = 0;
+let xfadeCurrent = 0;
+let smoothSec = 1.2;
+let autoAnim = null;
+
+function makeIR(sec = 2.8, decay = 2.4) {
+  const rate = ctx.sampleRate;
+  const len = Math.floor(rate * sec);
+  const buf = ctx.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+  }
+  return buf;
+}
+const reverbIR = makeIR();
+
+function initDeck(key) {
+  const d = decks[key];
+  d.out = ctx.createGain();
+  d.out.gain.value = 0;
+
+  d.lp = ctx.createBiquadFilter();
+  d.lp.type = "lowpass";
+  d.lp.frequency.value = 20000;
+  d.lp.Q.value = 0.7;
+
+  d.dry = ctx.createGain();
+  d.dry.gain.value = 1;
+
+  d.rev = ctx.createConvolver();
+  d.rev.buffer = reverbIR;
+
+  d.wet = ctx.createGain();
+  d.wet.gain.value = 0;
+
+  d.lp.connect(d.dry);
+  d.dry.connect(d.out);
+  d.lp.connect(d.rev);
+  d.rev.connect(d.wet);
+  d.wet.connect(d.out);
+
+  d.out.connect(ctx.destination);
+}
+
+initDeck("A");
+initDeck("B");
+
+async function loadFile(key, file) {
+  try {
+    const arr = await file.arrayBuffer();
+    const buf = await ctx.decodeAudioData(arr);
+    decks[key].buf = buf;
+
+    document.getElementById("label" + key).textContent = "✓ " + file.name;
+    document.getElementById("dur" + key).textContent =
+      Math.floor(buf.duration / 60) + ":" +
+      String(Math.floor(buf.duration % 60)).padStart(2, "0");
+  } catch (e) {
+    alert("Не удалось прочитать аудио: " + file.name);
+  }
+}
+
+document.getElementById("fileA").addEventListener("change", e => {
+  if (e.target.files[0]) loadFile("A", e.target.files[0]);
+});
+document.getElementById("fileB").addEventListener("change", e => {
+  if (e.target.files[0]) loadFile("B", e.target.files[0]);
+});
+
+function stopDeck(key) {
+  const d = decks[key];
+  if (d.src) {
+    try { d.src.stop(); } catch (e) {}
+    try { d.src.disconnect(); } catch (e) {}
+    d.src = null;
+  }
+}
+
+function startDeck(key) {
+  const d = decks[key];
+  if (!d.buf) return;
+  stopDeck(key);
+
+  d.src = ctx.createBufferSource();
+  d.src.buffer = d.buf;
+  d.src.loop = document.getElementById("loop").checked;
+  d.src.connect(d.lp);
+  d.src.start();
+}
+
+document.getElementById("play").addEventListener("click", async () => {
+  if (ctx.state === "suspended") await ctx.resume();
+
+  if (!playing) {
+    if (!decks.A.buf && !decks.B.buf) {
+      alert("Сначала загрузи хотя бы один трек.");
+      return;
+    }
+    startDeck("A");
+    startDeck("B");
+    playing = true;
+    document.getElementById("play").textContent = "■ Стоп";
+  } else {
+    stopDeck("A");
+    stopDeck("B");
+    playing = false;
+    document.getElementById("play").textContent = "▶ Играть оба";
+  }
+});
+
+function bindDeckControls(key) {
+  const vol = document.getElementById("vol" + key);
+  const val = document.getElementById("val" + key);
+  decks[key].userVol = parseFloat(vol.value);
+  val.textContent = Math.round(vol.value * 100) + "%";
+  vol.addEventListener("input", () => {
+    decks[key].userVol = parseFloat(vol.value);
+    val.textContent = Math.round(vol.value * 100) + "%";
+  });
+
+  const lp = document.getElementById("lp" + key);
+  const lpHint = document.getElementById("lpHint" + key);
+  lp.addEventListener("input", () => {
+    const f = parseFloat(lp.value);
+    decks[key].lp.frequency.setTargetAtTime(f, ctx.currentTime, 0.02);
+    lpHint.textContent = f >= 19990 ? "off" : (f / 1000).toFixed(1) + "k";
+  });
+
+  const rev = document.getElementById("rev" + key);
+  const revHint = document.getElementById("revHint" + key);
+  rev.addEventListener("input", () => {
+    const v = parseFloat(rev.value);
+    decks[key].wet.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+    decks[key].dry.gain.setTargetAtTime(1 - v * 0.45, ctx.currentTime, 0.02);
+    revHint.textContent = Math.round(v * 100) + "%";
+  });
+}
+
+bindDeckControls("A");
+bindDeckControls("B");
+
+const xfade = document.getElementById("xfade");
+const xfadeHint = document.getElementById("xfadeHint");
+
+xfade.addEventListener("input", () => {
+  cancelAuto();
+  xfadeTarget = parseFloat(xfade.value);
+  xfadeHint.textContent =
+    xfadeTarget < 0.05 ? "A" : xfadeTarget > 0.95 ? "B" : "↔";
+});
+
+const smooth = document.getElementById("smooth");
+const smoothHint = document.getElementById("smoothHint");
+
+smooth.addEventListener("input", () => {
+  smoothSec = parseFloat(smooth.value);
+  smoothHint.textContent = smoothSec.toFixed(2) + "с";
+});
+
+function cancelAuto() {
+  if (autoAnim) {
+    cancelAnimationFrame(autoAnim);
+    autoAnim = null;
+  }
+}
+
+function runAuto(durationSec) {
+  cancelAuto();
+  const startVal = xfadeCurrent;
+  const endVal = startVal < 0.5 ? 1 : 0;
+  const startTime = performance.now();
+
+  function step(now) {
+    const t = Math.min(1, (now - startTime) / (durationSec * 1000));
+    const val = startVal + (endVal - startVal) * t;
+
+    xfadeTarget = val;
+    xfadeCurrent = val;
+    xfade.value = val.toFixed(3);
+    xfadeHint.textContent = val < 0.05 ? "A" : val > 0.95 ? "B" : "↔";
+
+    if (t < 1) {
+      autoAnim = requestAnimationFrame(step);
+    } else {
+      autoAnim = null;
+    }
+  }
+  autoAnim = requestAnimationFrame(step);
+}
+
+document.querySelectorAll("[data-auto]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (ctx.state === "suspended") ctx.resume();
+    runAuto(parseFloat(btn.dataset.auto));
+  });
+});
+
+let lastTime = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (!autoAnim) {
+    const diff = xfadeTarget - xfadeCurrent;
+    const maxStep = dt / Math.max(0.05, smoothSec);
+    if (Math.abs(diff) <= maxStep) {
+      xfadeCurrent = xfadeTarget;
+    } else {
+      xfadeCurrent += Math.sign(diff) * maxStep;
+    }
+  }
+
+  const a = Math.cos(xfadeCurrent * Math.PI / 2);
+  const b = Math.sin(xfadeCurrent * Math.PI / 2);
+
+  decks.A.out.gain.setTargetAtTime(decks.A.userVol * a, ctx.currentTime, 0.015);
+  decks.B.out.gain.setTargetAtTime(decks.B.userVol * b, ctx.currentTime, 0.015);
+
+  requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
