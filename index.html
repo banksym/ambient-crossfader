@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06070a">
+<meta name="author" content="Maksim Kulikau">
+<title>Ambient Crossfader — Maksim Kulikau</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    margin: 0 auto; padding: 14px 12px 36px;
+    background: radial-gradient(circle at 50% 0%, #101b2d 0%, #06070a 62%);
+    color: #eef2ff; max-width: 600px; min-height: 100vh;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .artist {
+    display: flex; align-items: center; gap: 11px; min-width: 0;
+  }
+  .avatar-wrap {
+    position: relative; width: 48px; height: 48px; flex-shrink: 0;
+    cursor: pointer; border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0,229,255,.55), 0 0 18px rgba(0,229,255,.35);
+  }
+  .avatar {
+    width: 48px; height: 48px; border-radius: 50%;
+    object-fit: cover; display: block;
+    filter: contrast(1.08) saturate(.92);
+  }
+  .avatar-fb {
+    position: absolute; inset: 0; border-radius: 50%;
+    display: none; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #00e5ff, #6d5cff);
+    color: #06070a; font-weight: 900; font-size: 15px;
+  }
+  .artist-name {
+    font-size: 16px; font-weight: 800; letter-spacing: .02em;
+    line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .artist-sub {
+    font-size: 10px; color: #7dd3fc; text-transform: uppercase;
+    letter-spacing: .12em; margin-top: 3px;
+  }
+  .lang-btn {
+    padding: 6px 10px; font-size: 11px; font-weight: 800;
+    background: rgba(0,229,255,.1); border: 1px solid rgba(0,229,255,.35);
+    color: #67e8f9; border-radius: 8px; cursor: pointer; flex-shrink: 0;
+  }
+  .deck {
+    background: rgba(255,255,255,.025);
+    border: 1px solid rgba(125,211,252,.14);
+    border-radius: 12px; padding: 11px; margin-bottom: 9px;
+    position: relative; overflow: hidden;
+  }
+  .deck.active { border-color: rgba(0,229,255,.45); }
+  .deck-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .deck h2 {
+    margin: 0; font-size: 11px; color: #67e8f9;
+    text-transform: uppercase; letter-spacing: .14em;
+  }
+  .val {
+    font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums;
+  }
+  .file-btn {
+    display: block; padding: 9px; text-align: center;
+    background: rgba(0,229,255,.08);
+    border: 1px solid rgba(0,229,255,.28);
+    border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: #a5f3fc;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .file-btn input { display: none; }
+  .url-row { display: flex; gap: 6px; margin-top: 7px; }
+  .url-row input {
+    flex: 1; min-width: 0; padding: 9px; font-size: 12px;
+    background: #0b0f17; border: 1px solid rgba(148,163,184,.22);
+    border-radius: 8px; color: #e2e8f0; outline: none;
+  }
+  .url-row input:focus { border-color: rgba(0,229,255,.55); }
+  .url-row button {
+    padding: 9px 11px; font-size: 12px; font-weight: 700;
+    background: #00e5ff; color: #06070a;
+    border: 0; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .row label {
+    font-size: 9px; color: #7c8aa0; min-width: 64px;
+    text-transform: uppercase; letter-spacing: .08em;
+  }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 3px; background: rgba(148,163,184,.25);
+    border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px;
+    background: #00e5ff; border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 10px rgba(0,229,255,.75);
+  }
+  .num {
+    font-size: 11px; color: #67e8f9; min-width: 38px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
+  .yt-box {
+    position: absolute; right: 2px; bottom: 2px;
+    width: 2px; height: 2px; opacity: .01;
+    overflow: hidden; pointer-events: none;
+  }
+  .loop-row {
+    display: flex; align-items: center; gap: 7px;
+    margin: 8px 2px; font-size: 11px; color: #94a3b8;
+  }
+  .loop-row input { accent-color: #00e5ff; }
+  .master {
+    background: linear-gradient(135deg, rgba(0,229,255,.09), rgba(109,92,255,.12));
+    border: 1px solid rgba(0,229,255,.26);
+    border-radius: 12px; padding: 12px; margin-top: 9px;
+  }
+  .master .title {
+    font-size: 10px; color: #67e8f9; text-transform: uppercase;
+    letter-spacing: .14em; margin-bottom: 6px; font-weight: 700;
+  }
+  .auto-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 6px; margin-top: 8px;
+  }
+  .auto-row button {
+    padding: 8px 4px; font-size: 11px; font-weight: 700;
+    background: rgba(6,7,10,.45);
+    border: 1px solid rgba(0,229,255,.3);
+    color: #a5f3fc; border-radius: 7px; cursor: pointer;
+  }
+  button.play {
+    width: 100%; padding: 15px; margin-top: 10px;
+    background: linear-gradient(90deg, #00e5ff, #6d5cff);
+    color: #06070a; border: 0; border-radius: 11px;
+    font-size: 15px; font-weight: 900; letter-spacing: .06em;
+    cursor: pointer; box-shadow: 0 0 24px rgba(0,229,255,.28);
+  }
+  .hint {
+    font-size: 10px; color: #64748b; text-align: center;
+    margin-top: 9px; line-height: 1.5;
+  }
+  footer {
+    text-align: center; font-size: 11px; color: #64748b;
+    margin-top: 18px; line-height: 1.8;
+  }
+  footer a { color: #67e8f9; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="artist">
+    <label class="avatar-wrap" title="Нажми, чтобы выбрать фото">
+      <input type="file" id="avatarInput" accept="image/*" hidden>
+      <img class="avatar" id="avatarImg" src="avatar.jpg" alt="Maksim Kulikau">
+      <span class="avatar-fb" id="avatarFb">MK</span>
+    </label>
+    <div>
+      <div class="artist-name">Maksim Kulikau</div>
+      <div class="artist-sub" id="artistSub"></div>
+    </div>
+  </div>
+  <button class="lang-btn" id="langBtn" type="button">EN</button>
+</header>
+
+<div id="decks"></div>
+
+<label class="loop-row">
+  <input type="checkbox" id="loop" checked>
+  <span id="lblLoop"></span>
+</label>
+
+<div class="master">
+  <div class="title" id="lblX"></div>
+  <div class="row">
+    <label>A ← → B</label>
+    <input type="range" id="xf" min="0" max="1" step="0.005" value="0">
+    <div class="num" id="xfH">A</div>
+  </div>
+  <div class="row">
+    <label id="lblS"></label>
+    <input type="range" id="sm" min="0.05" max="5" step="0.05" value="1.2">
+    <div class="num" id="smH">1.2s</div>
+  </div>
+  <div class="auto-row">
+    <button data-a="8" id="a8"></button>
+    <button data-a="16" id="a16"></button>
+    <button data-a="32" id="a32"></button>
+  </div>
+</div>
+
+<button class="play" id="play"></button>
+<div class="hint" id="hint"></div>
+
+<footer>
+  <span id="footDev"></span><br>
+  <a href="https://github.com/banksym" target="_blank">github.com/banksym</a> ·
+  <a href="https://www.linkedin.com/in/maksim-kulikau-98991834b/" target="_blank">LinkedIn</a>
+</footer>
+
+<script>
+const I18N = {
+  ru: {
+    sub: "Разработчик · Минск",
+    deck: "Дека ", load: "＋ Файл HQ с телефона",
+    url: "Загрузить", ph: "YouTube / SoundCloud / ссылка .mp3",
+    vol: "Громкость", lp: "Low-pass", rev: "Реверб",
+    loop: "Зациклить", xt: "Кроссфейдер", sm: "Плавность",
+    auto: s => "Авто " + s + "с",
+    play: "▶ СВОДИТЬ", stop: "■ СТОП",
+    hint: "Вставь ссылку YouTube, SoundCloud или прямой .mp3/.wav.<br>Для HQ-фильтров и реверба используй файл или прямой MP3.",
+    dev: "Разработчик · Минск",
+    sec: "с", btn: "EN", ld: "Загрузка...",
+    err: "Ошибка: ", empty: "Загрузи хотя бы один трек."
+  },
+  en: {
+    sub: "Developer · Minsk",
+    deck: "Deck ", load: "＋ HQ file from phone",
+    url: "Load", ph: "YouTube / SoundCloud / .mp3 URL",
+    vol: "Volume", lp: "Low-pass", rev: "Reverb",
+    loop: "Loop", xt: "Crossfader", sm: "Smoothness",
+    auto: s => "Auto " + s + "s",
+    play: "▶ MIX", stop: "■ STOP",
+    hint: "Paste YouTube, SoundCloud or direct .mp3/.wav link.<br>For HQ filters & reverb use a local file or direct MP3.",
+    dev: "Developer · Minsk",
+    sec: "s", btn: "RU", ld: "Loading...",
+    err: "Error: ", empty: "Load at least one track."
+  }
+};
+
+let lang = localStorage.getItem("cf_lang") || "ru";
+const t = k => I18N[lang][k];
+const AC = window.AudioContext || window.webkitAudioContext;
+const ctx = new AC();
+const master = ctx.createDynamicsCompressor();
+master.threshold.value = -3;
+master.ratio.value = 6;
+master.connect(ctx.destination);
+
+function makeIR() {
+  const rate = ctx.sampleRate, len = Math.floor(rate * 2.6);
+  const b = ctx.createBuffer(2, len, rate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2.4);
+  }
+  return b;
+}
+const ir = makeIR();
+const decks = {};
+
+["A","B"].forEach(k => {
+  const el = document.createElement("div");
+  el.className = "deck"; el.id = "deck" + k;
+  el.innerHTML = `
+    <div class="deck-head">
+      <h2 id="dt${k}"></h2><span class="val" id="dur${k}"></span>
+    </div>
+    <label class="file-btn">
+      <input type="file" id="f${k}" accept="audio/*">
+      <span id="lb${k}"></span>
+    </label>
+    <div class="url-row">
+      <input type="url" id="u${k}" placeholder="">
+      <button id="ub${k}"></button>
+    </div>
+    <div class="row">
+      <label id="lv${k}"></label>
+      <input type="range" id="v${k}" min="0" max="1" step="0.01" value="0.85">
+      <div class="num" id="vh${k}">85%</div>
+    </div>
+    <div class="row">
+      <label id="ll${k}"></label>
+      <input type="range" id="lp${k}" min="200" max="20000" step="10" value="20000">
+      <div class="num" id="lh${k}">off</div>
+    </div>
+    <div class="row">
+      <label id="lr${k}"></label>
+      <input type="range" id="r${k}" min="0" max="1" step="0.01" value="0">
+      <div class="num" id="rh${k}">0%</div>
+    </div>
+    <div class="yt-box" id="ytBox${k}"></div>`;
+  document.getElementById("decks").appendChild(el);
+
+  const d = {
+    type: null, buf: null, src: null, userVol: 0.85,
+    out: ctx.createGain(), lp: ctx.createBiquadFilter(),
+    dry: ctx.createGain(), conv: ctx.createConvolver(), wet: ctx.createGain(),
+    ytPlayer: null, ytReady: false, lastYtVol: -1,
+    scWidget: null, scReady: false, lastScVol: -1
+  };
+  d.out.gain.value = 0;
+  d.lp.type = "lowpass"; d.lp.frequency.value = 20000; d.lp.Q.value = 0.7;
+  d.dry.gain.value = 1; d.conv.buffer = ir; d.wet.gain.value = 0;
+  d.lp.connect(d.dry); d.dry.connect(d.out);
+  d.lp.connect(d.conv); d.conv.connect(d.wet); d.wet.connect(d.out);
+  d.out.connect(master);
+  decks[k] = d;
+
+  document.getElementById("f"+k).onchange = e => {
+    if (e.target.files[0]) loadFile(k, e.target.files[0]);
+  };
+  document.getElementById("ub"+k).onclick = () => {
+    loadUrl(k, document.getElementById("u"+k).value.trim());
+  };
+  document.getElementById("v"+k).oninput = e => {
+    d.userVol = +e.target.value;
+    document.getElementById("vh"+k).textContent = Math.round(e.target.value*100)+"%";
+  };
+  document.getElementById("lp"+k).oninput = e => {
+    const f = +e.target.value;
+    d.lp.frequency.setTargetAtTime(f, ctx.currentTime, 0.02);
+    document.getElementById("lh"+k).textContent = f >= 19990 ? "off" : (f/1000).toFixed(1)+"k";
+  };
+  document.getElementById("r"+k).oninput = e => {
+    const v = +e.target.value;
+    d.wet.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+    d.dry.gain.setTargetAtTime(1 - v*0.45, ctx.currentTime, 0.02);
+    document.getElementById("rh"+k).textContent = Math.round(v*100)+"%";
+  };
+});
+
+let ytApiReady = false, ytQueue = [];
+function loadYT() {
+  if (window.YT && window.YT.Player) { ytApiReady = true; return; }
+  if (!document.getElementById("yt-api")) {
+    const s = document.createElement("script");
+    s.id = "yt-api"; s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  }
+}
+window.onYouTubeIframeAPIReady = () => {
+  ytApiReady = true;
+  ytQueue.forEach(fn => fn());
+  ytQueue = [];
+};
+
+let scApiReady = false, scQueue = [];
+function loadSC() {
+  if (window.SC && window.SC.Widget) { scApiReady = true; return; }
+  if (!document.getElementById("sc-api")) {
+    const s = document.createElement("script");
+    s.id = "sc-api"; s.src = "https://w.soundcloud.com/player/api.js";
+    s.onload = () => { scApiReady = true; scQueue.forEach(fn => fn()); scQueue = []; };
+    document.head.appendChild(s);
+  }
+}
+
+function setInfo(k, text, dur) {
+  document.getElementById("lb"+k).textContent = "✓ " + text;
+  if (dur != null) {
+    document.getElementById("dur"+k).textContent =
+      Math.floor(dur/60) + ":" + String(Math.floor(dur%60)).padStart(2,"0");
+  } else {
+    document.getElementById("dur"+k).textContent = "";
+  }
+}
+
+async function loadFile(k, file) {
+  try {
+    document.getElementById("lb"+k).textContent = t("ld");
+    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    stopDeck(k);
+    decks[k].type = "webaudio";
+    decks[k].buf = buf;
+    setInfo(k, file.name, buf.duration);
+  } catch (e) { alert(t("err") + file.name); applyLang(); }
+}
+
+function extractYT(url) {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+
+function createYT(k, id) {
+  const d = decks[k];
+  const holder = document.getElementById("ytBox"+k);
+  holder.innerHTML = '<div id="ytPlayer'+k+'"></div>';
+  d.ytReady = false;
+  d.ytPlayer = new YT.Player("ytPlayer"+k, {
+    videoId: id,
+    playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        d.type = "youtube"; d.ytReady = true;
+        setInfo(k, "YouTube · " + id);
+        if (playing) d.ytPlayer.playVideo();
+      }
+    }
+  });
+}
+
+function createSC(k, url) {
+  const d = decks[k];
+  const holder = document.getElementById("ytBox"+k);
+  holder.innerHTML = "";
+  const iframe = document.createElement("iframe");
+  iframe.allow = "autoplay";
+  iframe.src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(url) +
+    "&color=%2300e5ff&auto_play=false&hide_related=true&show_comments=false&visual=false";
+  holder.appendChild(iframe);
+  d.type = "soundcloud";
+  d.scWidget = SC.Widget(iframe);
+  d.scWidget.bind(SC.Widget.Events.READY, () => {
+    d.scReady = true;
+    setInfo(k, "SoundCloud");
+    if (playing) d.scWidget.play();
+  });
+}
+
+async function loadUrl(k, url) {
+  if (!url) return;
+  const ytId = extractYT(url);
+  if (ytId) {
+    loadYT();
+    const go = () => createYT(k, ytId);
+    if (ytApiReady) go(); else ytQueue.push(go);
+    return;
+  }
+  if (/soundcloud\.com\//i.test(url)) {
+    loadSC();
+    const go = () => createSC(k, url);
+    if (scApiReady) go(); else scQueue.push(go);
+    return;
+  }
+  try {
+    document.getElementById("lb"+k).textContent = t("ld");
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw Error("HTTP " + res.status);
+    const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+    stopDeck(k);
+    decks[k].type = "webaudio";
+    decks[k].buf = buf;
+    setInfo(k, url.split("/").pop().split("?")[0] || "audio", buf.duration);
+  } catch (e) {
+    alert(t("err") + e.message + "\n(Нужна прямая ссылка .mp3/.wav с CORS)");
+    applyLang();
+  }
+}
+
+let playing = false, xfT = 0, xfC = 0, smV = 1.2, anim = null;
+
+function stopDeck(k) {
+  const d = decks[k];
+  if (d.src) { try { d.src.stop(); d.src.disconnect(); } catch(e){} d.src = null; }
+  if (d.type === "youtube" && d.ytPlayer && d.ytReady) { try { d.ytPlayer.pauseVideo(); } catch(e){} }
+  if (d.type === "soundcloud" && d.scWidget && d.scReady) { try { d.scWidget.pause(); } catch(e){} }
+}
+
+function startDeck(k) {
+  const d = decks[k];
+  if (d.type === "webaudio" && d.buf) {
+    stopDeck(k);
+    d.src = ctx.createBufferSource();
+    d.src.buffer = d.buf;
+    d.src.loop = document.getElementById("loop").checked;
+    d.src.connect(d.lp);
+    d.src.start();
+  } else if (d.type === "youtube" && d.ytReady) {
+    d.ytPlayer.playVideo();
+  } else if (d.type === "soundcloud" && d.scReady) {
+    d.scWidget.play();
+  }
+}
+
+document.getElementById("play").onclick = async () => {
+  if (ctx.state === "suspended") await ctx.resume();
+  if (!playing) {
+    if (!decks.A.type && !decks.B.type) { alert(t("empty")); return; }
+    startDeck("A"); startDeck("B");
+    playing = true;
+    document.getElementById("play").textContent = t("stop");
+  } else {
+    stopDeck("A"); stopDeck("B");
+    playing = false;
+    document.getElementById("play").textContent = t("play");
+  }
+};
+
+function cancelAuto() { if (anim) { cancelAnimationFrame(anim); anim = null; } }
+
+document.getElementById("xf").oninput = e => {
+  cancelAuto();
+  xfT = +e.target.value;
+  document.getElementById("xfH").textContent = xfT < .05 ? "A" : xfT > .95 ? "B" : "↔";
+};
+document.getElementById("sm").oninput = e => {
+  smV = +e.target.value;
+  document.getElementById("smH").textContent = smV.toFixed(1) + t("sec");
+};
+
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => {
+  if (ctx.state === "suspended") ctx.resume();
+  cancelAuto();
+  const sv = xfC, ev = sv < .5 ? 1 : 0, t0 = performance.now(), dur = +b.dataset.a * 1000;
+  (function step(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    const v = sv + (ev - sv) * p;
+    xfT = xfC = v;
+    document.getElementById("xf").value = v.toFixed(3);
+    document.getElementById("xfH").textContent = v < .05 ? "A" : v > .95 ? "B" : "↔";
+    if (p < 1) anim = requestAnimationFrame(step); else anim = null;
+  })(t0);
+});
+
+function setVol(target, v) {
+  const iv = Math.round(v * 100);
+  if (target.type === "youtube" && target.ytReady && target.ytPlayer && iv !== target.lastYtVol) {
+    target.lastYtVol = iv;
+    try { target.ytPlayer.setVolume(iv); } catch(e){}
+  } else if (target.type === "soundcloud" && target.scReady && target.scWidget && iv !== target.lastScVol) {
+    target.lastScVol = iv;
+    try { target.scWidget.setVolume(iv); } catch(e){}
+  }
+}
+
+let lt = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - lt) / 1000); lt = now;
+  if (!anim) {
+    const diff = xfT - xfC, maxStep = dt / Math.max(0.05, smV);
+    xfC = Math.abs(diff) <= maxStep ? xfT : xfC + Math.sign(diff) * maxStep;
+  }
+  const a = Math.cos(xfC * Math.PI / 2), b = Math.sin(xfC * Math.PI / 2);
+  const A = decks.A, B = decks.B;
+  A.out.gain.setTargetAtTime(A.userVol * a, ctx.currentTime, 0.015);
+  B.out.gain.setTargetAtTime(B.userVol * b, ctx.currentTime, 0.015);
+  setVol(A, A.userVol * a);
+  setVol(B, B.userVol * b);
+  document.getElementById("deckA").classList.toggle("active", xfC < 0.5);
+  document.getElementById("deckB").classList.toggle("active", xfC >= 0.5);
+  requestAnimationFrame(tick);
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.getElementById("artistSub").textContent = t("sub");
+  document.getElementById("lblLoop").textContent = t("loop");
+  document.getElementById("lblX").textContent = t("xt");
+  document.getElementById("lblS").textContent = t("sm");
+  document.getElementById("a8").textContent = t("auto")(8);
+  document.getElementById("a16").textContent = t("auto")(16);
+  document.getElementById("a32").textContent = t("auto")(32);
+  document.getElementById("play").textContent = playing ? t("stop") : t("play");
+  document.getElementById("hint").innerHTML = t("hint");
+  document.getElementById("footDev").textContent = t("dev");
+  document.getElementById("langBtn").textContent = t("btn");
+  document.getElementById("smH").textContent = smV.toFixed(1) + t("sec");
+  ["A","B"].forEach(k => {
+    document.getElementById("dt"+k).textContent = t("deck") + k;
+    document.getElementById("lv"+k).textContent = t("vol");
+    document.getElementById("ll"+k).textContent = t("lp");
+    document.getElementById("lr"+k).textContent = t("rev");
+    document.getElementById("ub"+k).textContent = t("url");
+    document.getElementById("u"+k).placeholder = t("ph");
+    const lb = document.getElementById("lb"+k);
+    if (!lb.textContent || lb.textContent === "＋ Загрузить" || lb.textContent.startsWith("＋")) {
+      lb.textContent = t("load");
+    }
+  });
+}
+
+document.getElementById("langBtn").onclick = () => {
+  lang = lang === "ru" ? "en" : "ru";
+  localStorage.setItem("cf_lang", lang);
+  applyLang();
+};
+
+const avImg = document.getElementById("avatarImg");
+const avFb = document.getElementById("avatarFb");
+const savedAv = localStorage.getItem("cf_avatar");
+if (savedAv) { avImg.src = savedAv; }
+avImg.onerror = () => { avImg.style.display = "none"; avFb.style.display = "flex"; };
+document.getElementById("avatarInput").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    localStorage.setItem("cf_avatar", r.result);
+    avImg.src = r.result;
+    avImg.style.display = "block";
+    avFb.style.display = "none";
+  };
+  r.readAsDataURL(f);
+};
+
+applyLang();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
